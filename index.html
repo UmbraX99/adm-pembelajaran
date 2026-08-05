@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ADM - Sistem Arsip Perangkat Pembelajaran</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .loader {
+            border-top-color: #3498db;
+            -webkit-animation: spinner 1.5s linear infinite;
+            animation: spinner 1.5s linear infinite;
+        }
+        @keyframes spinner {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen font-sans text-gray-800">
+
+    <!-- KONFIGURASI GLOBAL -->
+    <script>
+        const IS_PREVIEW = false; // Set false jika GAS_URL sudah diisi dan siap live
+        const GAS_URL = "https://script.google.com/macros/s/AKfycbyM6VIybwKqfQRQ2bp8SfEg4u69u2VB1TRr5SNWkk9MSg8qTjXT2oCPPLAeMelNSk89/exec";
+    </script>
+
+    <!-- NAVBAR -->
+    <nav class="bg-emerald-700 text-white shadow-lg sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center cursor-pointer" onclick="navigate('upload')">
+                    <i class="fa-solid fa-school text-2xl mr-3"></i>
+                    <span class="font-bold text-xl tracking-wider">ADM</span>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <button id="nav-btn-dashboard" onclick="navigate('dashboard')" class="hidden hover:bg-emerald-600 px-3 py-2 rounded-md text-sm font-medium transition-colors">
+                        <i class="fa-solid fa-chart-line mr-1"></i> Dashboard
+                    </button>
+                    <button id="nav-btn-logout" onclick="handleLogout()" class="hidden bg-red-600 hover:bg-red-700 px-3 py-2 rounded-md text-sm font-medium transition-colors">
+                        <i class="fa-solid fa-power-off mr-1"></i> Logout
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- TOAST NOTIFICATION -->
+    <div id="toast" class="fixed top-20 right-5 z-50 hidden transition-opacity duration-300">
+        <div id="toast-content" class="px-4 py-3 rounded shadow-lg text-white flex items-center space-x-3">
+            <i id="toast-icon" class="fa-solid"></i>
+            <span id="toast-message" class="font-medium"></span>
+        </div>
+    </div>
+
+    <!-- MAIN CONTAINER -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- VIEW: FORM UPLOAD (GURU) -->
+        <section id="view-upload" class="view-section max-w-2xl mx-auto">
+            <div class="bg-white rounded-xl shadow-md overflow-hidden p-6 sm:p-8 border-t-4 border-emerald-600">
+                <div class="text-center mb-8">
+                    <h2 class="text-2xl font-bold text-gray-800">Upload Perangkat Pembelajaran</h2>
+                    <p class="text-gray-500 mt-2">Silakan unggah arsip perangkat Anda (Format .zip atau .rar)</p>
+                </div>
+
+                <form id="uploadForm" onsubmit="handleUpload(event)" class="space-y-6">
+                    <div>
+                        <label for="namaGuru" class="block text-sm font-medium text-gray-700 mb-1">Nama Lengkap Guru</label>
+                        <input type="text" id="namaGuru" required placeholder="Contoh: Ahmad Dahlan, S.Pd" 
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-shadow">
+                    </div>
+
+                    <div>
+                        <label for="fileArsip" class="block text-sm font-medium text-gray-700 mb-1">Berkas (.zip / .rar)</label>
+                        <div class="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-lg hover:border-emerald-500 transition-colors bg-gray-50">
+                            <div class="space-y-1 text-center">
+                                <i class="fa-regular fa-file-zipper text-4xl text-gray-400 mb-3"></i>
+                                <div class="flex text-sm text-gray-600 justify-center">
+                                    <label for="fileArsip" class="relative cursor-pointer bg-white rounded-md font-medium text-emerald-600 hover:text-emerald-500 focus-within:outline-none">
+                                        <span>Pilih File</span>
+                                        <input id="fileArsip" name="fileArsip" type="file" accept=".zip,.rar,application/zip,application/vnd.rar" class="sr-only" required onchange="updateFileName()">
+                                    </label>
+                                    <p class="pl-1">atau drag and drop</p>
+                                </div>
+                                <p id="fileNameDisplay" class="text-xs text-gray-500">Belum ada file terpilih (Max ~5MB base64)</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" id="btn-upload" class="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500 transition-colors">
+                        <span id="text-btn-upload"><i class="fa-solid fa-cloud-arrow-up mr-2"></i>Unggah Berkas</span>
+                        <div id="loader-upload" class="hidden loader ease-linear rounded-full border-2 border-t-2 border-gray-200 h-5 w-5 ml-2"></div>
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- VIEW: LOGIN ADMIN -->
+        <section id="view-login" class="view-section hidden max-w-md mx-auto mt-10">
+            <div class="bg-white rounded-xl shadow-md p-8">
+                <div class="text-center mb-6">
+                    <div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-emerald-100 mb-4">
+                        <i class="fa-solid fa-lock text-emerald-600 text-xl"></i>
+                    </div>
+                    <h2 class="text-2xl font-bold text-gray-800">Admin Login</h2>
+                </div>
+                <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-5">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Username</label>
+                        <input type="text" id="username" required class="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Password</label>
+                        <input type="password" id="password" required class="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 outline-none">
+                    </div>
+                    <button type="submit" id="btn-login" class="w-full flex justify-center py-2 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 transition-colors">
+                        <span id="text-btn-login">Masuk</span>
+                        <div id="loader-login" class="hidden loader ease-linear rounded-full border-2 border-t-2 border-gray-200 h-5 w-5 ml-2"></div>
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- VIEW: ADMIN DASHBOARD -->
+        <section id="view-dashboard" class="view-section hidden">
+            <div class="bg-white rounded-xl shadow-md overflow-hidden">
+                <div class="px-6 py-5 border-b border-gray-200 flex flex-col sm:flex-row justify-between items-center bg-gray-50">
+                    <h3 class="text-lg leading-6 font-bold text-gray-900">
+                        <i class="fa-solid fa-server mr-2 text-emerald-600"></i> Monitoring Berkas Perangkat
+                    </h3>
+                    <button onclick="loadDashboardData()" class="mt-3 sm:mt-0 text-sm text-emerald-600 hover:text-emerald-800 bg-emerald-50 px-3 py-1 rounded-md border border-emerald-200">
+                        <i class="fa-solid fa-rotate mr-1"></i> Refresh Data
+                    </button>
+                </div>
+                
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">No</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Waktu Unggah</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Nama Guru</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Nama File</th>
+                                <th scope="col" class="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-body" class="bg-white divide-y divide-gray-200">
+                            <!-- Data Row Injected Here -->
+                            <tr>
+                                <td colspan="5" class="px-6 py-8 text-center text-gray-500">
+                                    <div class="flex justify-center items-center">
+                                        <div class="loader ease-linear rounded-full border-2 border-t-2 border-emerald-500 h-6 w-6 mr-2"></div>
+                                        Memuat data...
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- CORE JAVASCRIPT -->
+    <script>
+        // --- 1. ROUTING & STATE MANAGEMENT ---
+        document.addEventListener('DOMContentLoaded', () => {
+            // Dengarkan perubahan hash pada URL untuk akses admin rahasia
+            window.addEventListener('hashchange', checkSession);
+            checkSession();
+        });
+
+        function navigate(viewId) {
+            document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`view-${viewId}`).classList.remove('hidden');
+            if (viewId === 'dashboard') loadDashboardData();
+            
+            // Bersihkan hash URL jika kembali ke halaman utama/upload agar url tetap rapi
+            if (viewId === 'upload') {
+                try {
+                    history.replaceState(null, null, ' ');
+                } catch (e) {
+                    // Fallback aman untuk environment sandbox (seperti Preview Window) atau Google Sites iframe
+                    window.location.hash = ''; 
+                }
+            }
+        }
+
+        function checkSession() {
+            const session = localStorage.getItem('user_session');
+            if (session) {
+                // Tampilan Admin Logged In
+                document.getElementById('nav-btn-dashboard').classList.remove('hidden');
+                document.getElementById('nav-btn-logout').classList.remove('hidden');
+                navigate('dashboard');
+            } else {
+                // Tampilan Publik
+                document.getElementById('nav-btn-dashboard').classList.add('hidden');
+                document.getElementById('nav-btn-logout').classList.add('hidden');
+                
+                // Cek hash rahasia untuk menampilkan form login admin
+                if (window.location.hash === '#admin') {
+                    navigate('login');
+                } else {
+                    navigate('upload');
+                }
+            }
+        }
+
+        // --- 2. API & NETWORK HELPER ---
+        async function fetchAPI(action, payload) {
+            if (IS_PREVIEW) {
+                return new Promise((resolve, reject) => {
+                    setTimeout(() => {
+                        console.log(`[PREVIEW] Action: ${action}`, payload);
+                        if (action === 'login') {
+                            if (payload.username === 'admin' && payload.password === 'admin123') {
+                                resolve({ status: 'success', message: 'Login berhasil', data: { role: 'admin', username: 'admin' } });
+                            } else {
+                                resolve({ status: 'error', message: 'Kredensial tidak valid' });
+                            }
+                        } else if (action === 'upload_perangkat') {
+                            resolve({ status: 'success', message: 'Berkas berhasil diunggah' });
+                        } else if (action === 'getAll') {
+                            resolve({ status: 'success', data: [
+                                { id: '1', created_at: new Date().toLocaleString(), nama_guru: 'Ahmad Dahlan, S.Pd', nama_file: 'Ahmad_Dahlan_S.Pd_Perangkat_Pembelajaran.zip', file_url: '#' },
+                                { id: '2', created_at: new Date().toLocaleString(), nama_guru: 'Siti Aminah, M.Pd', nama_file: 'Siti_Aminah_M.Pd_Perangkat_Pembelajaran.rar', file_url: '#' }
+                            ]});
+                        } else if (action === 'delete') {
+                            resolve({ status: 'success', message: 'Data berhasil dihapus' });
+                        }
+                    }, 1500); // Simulasi delay jaringan
+                });
+            }
+
+            try {
+                const response = await fetch(GAS_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action: action, payload: payload })
+                });
+                return await response.json();
+            } catch (error) {
+                return { status: 'error', message: 'Gagal menghubungi server: ' + error.message };
+            }
+        }
+
+        // --- 3. UI HELPERS ---
+        function showToast(type, message) {
+            const toast = document.getElementById('toast');
+            const content = document.getElementById('toast-content');
+            const icon = document.getElementById('toast-icon');
+            
+            toast.classList.remove('hidden');
+            if (type === 'success') {
+                content.className = 'px-4 py-3 rounded shadow-lg text-white flex items-center space-x-3 bg-green-500';
+                icon.className = 'fa-solid fa-circle-check';
+            } else {
+                content.className = 'px-4 py-3 rounded shadow-lg text-white flex items-center space-x-3 bg-red-500';
+                icon.className = 'fa-solid fa-circle-exclamation';
+            }
+            
+            document.getElementById('toast-message').innerText = message;
+            
+            setTimeout(() => { toast.classList.add('hidden'); }, 4000);
+        }
+
+        function toggleLoading(btnId, loaderId, textId, isLoading, originalText) {
+            const btn = document.getElementById(btnId);
+            const loader = document.getElementById(loaderId);
+            const text = document.getElementById(textId);
+            
+            if (isLoading) {
+                btn.disabled = true;
+                btn.classList.add('opacity-75', 'cursor-not-allowed');
+                loader.classList.remove('hidden');
+                text.innerText = 'Memproses...';
+            } else {
+                btn.disabled = false;
+                btn.classList.remove('opacity-75', 'cursor-not-allowed');
+                loader.classList.add('hidden');
+                text.innerHTML = originalText;
+            }
+        }
+
+        // --- 4. FEATURE IMPLEMENTATIONS ---
+
+        function updateFileName() {
+            const fileInput = document.getElementById('fileArsip');
+            const display = document.getElementById('fileNameDisplay');
+            if (fileInput.files.length > 0) {
+                display.innerText = fileInput.files[0].name + " (" + (fileInput.files[0].size / 1024 / 1024).toFixed(2) + " MB)";
+                display.classList.replace('text-gray-500', 'text-emerald-600');
+                display.classList.add('font-semibold');
+            }
+        }
+
+        async function handleUpload(e) {
+            e.preventDefault();
+            const fileInput = document.getElementById('fileArsip');
+            const namaGuru = document.getElementById('namaGuru').value.trim();
+            
+            if (fileInput.files.length === 0) return showToast('error', 'Silakan pilih file!');
+            
+            const file = fileInput.files[0];
+            const fileExt = file.name.substring(file.name.lastIndexOf('.'));
+            
+            // Validasi Ekstensi
+            if (!['.zip', '.rar'].includes(fileExt.toLowerCase())) {
+                return showToast('error', 'Format file harus .zip atau .rar');
+            }
+
+            // Auto-Rename Engine
+            const sanitizedNama = namaGuru.replace(/[^a-zA-Z0-9\.,]+/g, '-'); // Ganti spasi/karakter spesial dengan tanda strip (-)
+            const newFileName = `${sanitizedNama}-Perangkat-Pembelajaran${fileExt}`;
+
+            toggleLoading('btn-upload', 'loader-upload', 'text-btn-upload', true, '<i class="fa-solid fa-cloud-arrow-up mr-2"></i>Unggah Berkas');
+
+            // Convert to Base64
+            const reader = new FileReader();
+            reader.onload = async function() {
+                const base64Data = reader.result.split(',')[1]; // Ambil data raw base64
+                
+                const payload = {
+                    nama_guru: namaGuru,
+                    filename: newFileName,
+                    mimeType: file.type || 'application/octet-stream',
+                    base64: base64Data
+                };
+
+                const res = await fetchAPI('upload_perangkat', payload);
+                if (res.status === 'success') {
+                    showToast('success', 'Berkas berhasil diunggah!');
+                    document.getElementById('uploadForm').reset();
+                    document.getElementById('fileNameDisplay').innerText = "Belum ada file terpilih";
+                    document.getElementById('fileNameDisplay').className = "text-xs text-gray-500";
+                } else {
+                    showToast('error', res.message);
+                }
+                toggleLoading('btn-upload', 'loader-upload', 'text-btn-upload', false, '<i class="fa-solid fa-cloud-arrow-up mr-2"></i>Unggah Berkas');
+            };
+            reader.onerror = function() {
+                showToast('error', 'Gagal membaca file.');
+                toggleLoading('btn-upload', 'loader-upload', 'text-btn-upload', false, '<i class="fa-solid fa-cloud-arrow-up mr-2"></i>Unggah Berkas');
+            };
+            
+            reader.readAsDataURL(file);
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const user = document.getElementById('username').value;
+            const pass = document.getElementById('password').value;
+
+            toggleLoading('btn-login', 'loader-login', 'text-btn-login', true, 'Masuk');
+            
+            const res = await fetchAPI('login', { username: user, password: pass });
+            if (res.status === 'success') {
+                localStorage.setItem('user_session', JSON.stringify(res.data));
+                showToast('success', 'Selamat datang Admin!');
+                document.getElementById('loginForm').reset();
+                checkSession(); // Re-render navbar & pindah view
+            } else {
+                showToast('error', res.message);
+            }
+            toggleLoading('btn-login', 'loader-login', 'text-btn-login', false, 'Masuk');
+        }
+
+        function handleLogout() {
+            localStorage.removeItem('user_session');
+            showToast('success', 'Berhasil logout');
+            checkSession();
+        }
+
+        async function loadDashboardData() {
+            const tbody = document.getElementById('table-body');
+            tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-8 text-center text-gray-500"><div class="flex justify-center items-center"><div class="loader ease-linear rounded-full border-2 border-t-2 border-emerald-500 h-6 w-6 mr-2"></div>Memuat data...</div></td></tr>`;
+            
+            const res = await fetchAPI('getAll', {});
+            
+            if (res.status === 'success') {
+                tbody.innerHTML = '';
+                if(res.data.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-4 text-center text-gray-500">Belum ada data perangkat.</td></tr>`;
+                    return;
+                }
+
+                res.data.forEach((row, index) => {
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-gray-50 transition-colors";
+                    tr.innerHTML = `
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${index + 1}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${row.created_at}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-semibold text-gray-900">${row.nama_guru}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            <i class="fa-solid fa-file-zipper text-gray-400 mr-1"></i> ${row.nama_file}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-center font-medium">
+                            <a href="${row.file_url}" target="_blank" class="text-emerald-600 hover:text-emerald-900 bg-emerald-100 hover:bg-emerald-200 px-3 py-1 rounded-md transition-colors mr-2">
+                                <i class="fa-solid fa-download"></i> Unduh
+                            </a>
+                            <button onclick="deleteRow('${row.id}')" class="text-red-600 hover:text-red-900 bg-red-100 hover:bg-red-200 px-3 py-1 rounded-md transition-colors">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } else {
+                tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-4 text-center text-red-500">Gagal memuat data: ${res.message}</td></tr>`;
+            }
+        }
+
+        async function deleteRow(id) {
+            if(!confirm('Anda yakin ingin menghapus data ini?')) return;
+            
+            const res = await fetchAPI('delete', { id: id });
+            if (res.status === 'success') {
+                showToast('success', 'Data berhasil dihapus');
+                loadDashboardData(); // Refresh tabel
+            } else {
+                showToast('error', res.message);
+            }
+        }
+    </script>
+</body>
+</html>
